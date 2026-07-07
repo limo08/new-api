@@ -153,8 +153,8 @@ func UsageFromResponsesUsage(src *dto.Usage) *dto.Usage {
 		usage.PromptTokensDetails.ImageTokens = src.InputTokensDetails.ImageTokens
 		usage.PromptTokensDetails.AudioTokens = src.InputTokensDetails.AudioTokens
 	}
-	if src.CompletionTokenDetails.ReasoningTokens != 0 {
-		usage.CompletionTokenDetails.ReasoningTokens = src.CompletionTokenDetails.ReasoningTokens
+	if reasoningTokens := src.GetReasoningTokens(); reasoningTokens != 0 {
+		usage.CompletionTokenDetails.ReasoningTokens = reasoningTokens
 	}
 	return usage
 }
