@@ -331,6 +331,18 @@ func responsesRequestToolsToChat(raw json.RawMessage) ([]dto.ToolCallRequest, er
 			continue
 		}
 
+		if toolType == "mcp_server" || toolType == "namespace" {
+			innerTools := responsesFlattenInnerTools(tool["tools"])
+			out = append(out, innerTools...)
+			continue
+		}
+
+		// tool_search and other Responses-only tool types have no Chat
+		// Completions equivalent; skip them entirely.
+		if toolType == "tool_search" {
+			continue
+		}
+
 		rawTool, err := common.Marshal(tool)
 		if err != nil {
 			return nil, err
@@ -341,6 +353,41 @@ func responsesRequestToolsToChat(raw json.RawMessage) ([]dto.ToolCallRequest, er
 		})
 	}
 	return out, nil
+}
+
+// responsesFlattenInnerTools converts the inner tools array of an
+// mcp_server or namespace tool into individual function tool entries.
+// Fields specific to the Responses API (e.g. defer_loading) are stripped.
+func responsesFlattenInnerTools(raw any) []dto.ToolCallRequest {
+	innerTools, ok := raw.([]any)
+	if !ok {
+		return nil
+	}
+
+	out := make([]dto.ToolCallRequest, 0, len(innerTools))
+	for _, item := range innerTools {
+		tool, ok := item.(map[string]any)
+		if !ok {
+			continue
+		}
+		name := strings.TrimSpace(common.Interface2String(tool["name"]))
+		if name == "" {
+			continue
+		}
+		params, ok := tool["parameters"].(map[string]any)
+		if !ok || params == nil {
+			params = map[string]any{"type": "object", "properties": map[string]any{}}
+		}
+		out = append(out, dto.ToolCallRequest{
+			Type: "function",
+			Function: dto.FunctionRequest{
+				Name:        name,
+				Description: common.Interface2String(tool["description"]),
+				Parameters:  params,
+			},
+		})
+	}
+	return out
 }
 
 func responsesRequestToolChoiceToChat(raw json.RawMessage) (any, error) {
