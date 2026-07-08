@@ -146,20 +146,26 @@ func TestProcessHeaderOverride_PassHeadersTemplateSetsRuntimeHeaders(t *testing.
 	ctx, _ := gin.CreateTestContext(recorder)
 	ctx.Request = httptest.NewRequest(http.MethodPost, "/v1/responses", nil)
 	ctx.Request.Header.Set("Originator", "Codex CLI")
-	ctx.Request.Header.Set("Session_id", "sess-123")
+	ctx.Request.Header.Set("Session-Id", "sess-new")
+	ctx.Request.Header.Set("Thread-Id", "thread-new")
+	ctx.Request.Header.Set("X-Codex-Turn-State", "turn-state-123")
+	ctx.Request.Header.Set("X-Codex-Window-Id", "window-123")
 
 	info := &relaycommon.RelayInfo{
 		IsChannelTest: false,
 		RequestHeaders: map[string]string{
-			"Originator": "Codex CLI",
-			"Session_id": "sess-123",
+			"Originator":         "Codex CLI",
+			"Session-Id":         "sess-new",
+			"Thread-Id":          "thread-new",
+			"X-Codex-Turn-State": "turn-state-123",
+			"X-Codex-Window-Id":  "window-123",
 		},
 		ChannelMeta: &relaycommon.ChannelMeta{
 			ParamOverride: map[string]any{
 				"operations": []any{
 					map[string]any{
 						"mode":  "pass_headers",
-						"value": []any{"Originator", "Session_id", "X-Codex-Beta-Features"},
+						"value": []any{"Originator", "Session-Id", "Thread-Id", "X-Codex-Turn-State", "X-Codex-Window-Id", "X-Codex-Beta-Features"},
 					},
 				},
 			},
@@ -173,7 +179,10 @@ func TestProcessHeaderOverride_PassHeadersTemplateSetsRuntimeHeaders(t *testing.
 	require.NoError(t, err)
 	require.True(t, info.UseRuntimeHeadersOverride)
 	require.Equal(t, "Codex CLI", info.RuntimeHeadersOverride["originator"])
-	require.Equal(t, "sess-123", info.RuntimeHeadersOverride["session_id"])
+	require.Equal(t, "sess-new", info.RuntimeHeadersOverride["session-id"])
+	require.Equal(t, "thread-new", info.RuntimeHeadersOverride["thread-id"])
+	require.Equal(t, "turn-state-123", info.RuntimeHeadersOverride["x-codex-turn-state"])
+	require.Equal(t, "window-123", info.RuntimeHeadersOverride["x-codex-window-id"])
 	_, exists := info.RuntimeHeadersOverride["x-codex-beta-features"]
 	require.False(t, exists)
 	require.Equal(t, "legacy-value", info.RuntimeHeadersOverride["x-static"])
@@ -181,13 +190,19 @@ func TestProcessHeaderOverride_PassHeadersTemplateSetsRuntimeHeaders(t *testing.
 	headers, err := processHeaderOverride(info, ctx)
 	require.NoError(t, err)
 	require.Equal(t, "Codex CLI", headers["originator"])
-	require.Equal(t, "sess-123", headers["session_id"])
+	require.Equal(t, "sess-new", headers["session-id"])
+	require.Equal(t, "thread-new", headers["thread-id"])
+	require.Equal(t, "turn-state-123", headers["x-codex-turn-state"])
+	require.Equal(t, "window-123", headers["x-codex-window-id"])
 	_, exists = headers["x-codex-beta-features"]
 	require.False(t, exists)
 
 	upstreamReq := httptest.NewRequest(http.MethodPost, "https://example.com/v1/responses", nil)
 	applyHeaderOverrideToRequest(upstreamReq, headers)
 	require.Equal(t, "Codex CLI", upstreamReq.Header.Get("Originator"))
-	require.Equal(t, "sess-123", upstreamReq.Header.Get("Session_id"))
+	require.Equal(t, "sess-new", upstreamReq.Header.Get("Session-Id"))
+	require.Equal(t, "thread-new", upstreamReq.Header.Get("Thread-Id"))
+	require.Equal(t, "turn-state-123", upstreamReq.Header.Get("X-Codex-Turn-State"))
+	require.Equal(t, "window-123", upstreamReq.Header.Get("X-Codex-Window-Id"))
 	require.Empty(t, upstreamReq.Header.Get("X-Codex-Beta-Features"))
 }

@@ -72,6 +72,62 @@ func TestOpenAIResponsesRequestPreserveExplicitZeroValues(t *testing.T) {
 	require.True(t, gjson.GetBytes(encoded, "top_p").Exists())
 }
 
+func TestOpenAIResponsesRequestPreservesClientMetadata(t *testing.T) {
+	raw := []byte(`{
+		"model":"gpt-5",
+		"input":"compact this",
+		"client_metadata":{
+			"x-codex-installation-id":"install-123",
+			"x-codex-window-id":"window-123",
+			"session_id":"sess-123",
+			"thread_id":"thread-123"
+		}
+	}`)
+
+	var req OpenAIResponsesRequest
+	err := common.Unmarshal(raw, &req)
+	require.NoError(t, err)
+
+	encoded, err := common.Marshal(req)
+	require.NoError(t, err)
+
+	require.Equal(t, "install-123", gjson.GetBytes(encoded, "client_metadata.x-codex-installation-id").String())
+	require.Equal(t, "window-123", gjson.GetBytes(encoded, "client_metadata.x-codex-window-id").String())
+	require.Equal(t, "sess-123", gjson.GetBytes(encoded, "client_metadata.session_id").String())
+	require.Equal(t, "thread-123", gjson.GetBytes(encoded, "client_metadata.thread_id").String())
+}
+
+func TestOpenAIResponsesCompactionRequestPreservesCodexFields(t *testing.T) {
+	raw := []byte(`{
+		"model":"gpt-5",
+		"input":"compact this",
+		"instructions":"be terse",
+		"tools":[{"type":"function","name":"lookup"}],
+		"parallel_tool_calls":false,
+		"reasoning":{"effort":"medium","summary":"auto"},
+		"service_tier":"flex",
+		"prompt_cache_key":"pc-123",
+		"text":{"format":{"type":"text"}}
+	}`)
+
+	var req OpenAIResponsesCompactionRequest
+	err := common.Unmarshal(raw, &req)
+	require.NoError(t, err)
+	require.NotNil(t, req.ParallelToolCalls)
+	require.False(t, *req.ParallelToolCalls)
+
+	encoded, err := common.Marshal(req)
+	require.NoError(t, err)
+
+	require.True(t, gjson.GetBytes(encoded, "tools").Exists())
+	require.True(t, gjson.GetBytes(encoded, "parallel_tool_calls").Exists())
+	require.False(t, gjson.GetBytes(encoded, "parallel_tool_calls").Bool())
+	require.Equal(t, "medium", gjson.GetBytes(encoded, "reasoning.effort").String())
+	require.Equal(t, "flex", gjson.GetBytes(encoded, "service_tier").String())
+	require.Equal(t, "pc-123", gjson.GetBytes(encoded, "prompt_cache_key").String())
+	require.Equal(t, "text", gjson.GetBytes(encoded, "text.format.type").String())
+}
+
 func TestGeneralOpenAIRequestGetSystemRoleName(t *testing.T) {
 	tests := []struct {
 		name  string

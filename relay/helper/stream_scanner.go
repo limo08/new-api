@@ -32,6 +32,15 @@ const (
 	streamWriteTimeout = 30 * time.Second
 )
 
+var eventStreamResponseHeaders = map[string]struct{}{
+	// Codex stores x-codex-turn-state from the stream response and sends it
+	// back on later requests in the same turn.
+	// https://github.com/openai/codex/commit/ebdd8795e924a8149b616e46ca2ed7848c207a4b
+	"openai-model":         {},
+	"x-models-etag":        {},
+	"x-reasoning-included": {},
+}
+
 func getScannerBufferSize() int {
 	if constant.StreamScannerMaxBufferMB > 0 {
 		return constant.StreamScannerMaxBufferMB << 20
@@ -43,6 +52,23 @@ func NewStreamScanner(reader io.Reader) *bufio.Scanner {
 	scanner := bufio.NewScanner(reader)
 	scanner.Buffer(make([]byte, InitialScannerBufferSize), getScannerBufferSize())
 	return scanner
+}
+
+func copyEventStreamResponseHeaders(c *gin.Context, resp *http.Response) {
+	if c == nil || c.Writer == nil || resp == nil {
+		return
+	}
+	for name, values := range resp.Header {
+		lowerName := strings.ToLower(name)
+		if _, ok := eventStreamResponseHeaders[lowerName]; !ok && !strings.HasPrefix(lowerName, "x-codex-") {
+			continue
+		}
+		for _, value := range values {
+			if value != "" {
+				c.Writer.Header().Add(name, value)
+			}
+		}
+	}
 }
 
 // ExtendWriteDeadline pushes the connection write deadline forward before each
@@ -122,6 +148,7 @@ func StreamScannerHandler(c *gin.Context, resp *http.Response, info *relaycommon
 	defer cleanup()
 
 	scanner.Split(bufio.ScanLines)
+	copyEventStreamResponseHeaders(c, resp)
 	SetEventStreamHeaders(c)
 
 	ctx = context.WithValue(ctx, "stop_chan", stopChan)

@@ -306,9 +306,22 @@ func TestChannelAffinityHitCodexTemplatePassHeadersEffective(t *testing.T) {
 
 	info := &relaycommon.RelayInfo{
 		RequestHeaders: map[string]string{
-			"Originator": "Codex CLI",
-			"Session_id": "sess-123",
-			"User-Agent": "codex-cli-test",
+			"Originator":                             "Codex CLI",
+			"Session_id":                             "sess-old",
+			"Thread_id":                              "thread-old",
+			"Session-Id":                             "sess-new",
+			"Thread-Id":                              "thread-new",
+			"X-Client-Request-Id":                    "client-req-123",
+			"User-Agent":                             "codex-cli-test",
+			"X-Codex-Turn-State":                     "turn-state-123",
+			"X-Codex-Window-Id":                      "window-123",
+			"X-Codex-Parent-Thread-Id":               "parent-thread-123",
+			"X-Codex-Installation-Id":                "install-123",
+			"X-OpenAI-Subagent":                      "collab_spawn",
+			"X-OpenAI-Memgen-Request":                "true",
+			"X-OAI-Attestation":                      "attestation-123",
+			"X-ResponsesAPI-Include-Timing-Metrics":  "true",
+			"X-OpenAI-Internal-Codex-Responses-Lite": "true",
 		},
 		ChannelMeta: &relaycommon.ChannelMeta{
 			ParamOverride: mergedOverride,
@@ -323,9 +336,27 @@ func TestChannelAffinityHitCodexTemplatePassHeadersEffective(t *testing.T) {
 	require.True(t, info.UseRuntimeHeadersOverride)
 
 	require.Equal(t, "legacy-static", info.RuntimeHeadersOverride["x-static"])
-	require.Equal(t, "Codex CLI", info.RuntimeHeadersOverride["originator"])
-	require.Equal(t, "sess-123", info.RuntimeHeadersOverride["session_id"])
-	require.Equal(t, "codex-cli-test", info.RuntimeHeadersOverride["user-agent"])
+	expectedRuntimeHeaders := map[string]string{
+		"originator":                             "Codex CLI",
+		"session_id":                             "sess-old",
+		"thread_id":                              "thread-old",
+		"session-id":                             "sess-new",
+		"thread-id":                              "thread-new",
+		"x-client-request-id":                    "client-req-123",
+		"user-agent":                             "codex-cli-test",
+		"x-codex-turn-state":                     "turn-state-123",
+		"x-codex-window-id":                      "window-123",
+		"x-codex-parent-thread-id":               "parent-thread-123",
+		"x-codex-installation-id":                "install-123",
+		"x-openai-subagent":                      "collab_spawn",
+		"x-openai-memgen-request":                "true",
+		"x-oai-attestation":                      "attestation-123",
+		"x-responsesapi-include-timing-metrics":  "true",
+		"x-openai-internal-codex-responses-lite": "true",
+	}
+	for header, value := range expectedRuntimeHeaders {
+		require.Equal(t, value, info.RuntimeHeadersOverride[header], header)
+	}
 
 	_, exists := info.RuntimeHeadersOverride["x-codex-beta-features"]
 	require.False(t, exists)

@@ -1,6 +1,7 @@
 package relay
 
 import (
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -40,12 +41,7 @@ func ResponsesHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *
 	case *dto.OpenAIResponsesRequest:
 		responsesReq = req
 	case *dto.OpenAIResponsesCompactionRequest:
-		responsesReq = &dto.OpenAIResponsesRequest{
-			Model:              req.Model,
-			Input:              req.Input,
-			Instructions:       req.Instructions,
-			PreviousResponseID: req.PreviousResponseID,
-		}
+		responsesReq = openAIResponsesRequestFromCompactionRequest(req)
 	default:
 		return types.NewErrorWithStatusCode(
 			fmt.Errorf("invalid request type, expected dto.OpenAIResponsesRequest or dto.OpenAIResponsesCompactionRequest, got %T", info.Request),
@@ -163,4 +159,26 @@ func ResponsesHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *
 		service.PostTextConsumeQuota(c, info, usageDto, nil)
 	}
 	return nil
+}
+
+func openAIResponsesRequestFromCompactionRequest(req *dto.OpenAIResponsesCompactionRequest) *dto.OpenAIResponsesRequest {
+	responsesReq := &dto.OpenAIResponsesRequest{
+		Model:              req.Model,
+		Input:              req.Input,
+		Instructions:       req.Instructions,
+		Tools:              req.Tools,
+		Reasoning:          req.Reasoning,
+		ServiceTier:        req.ServiceTier,
+		PromptCacheKey:     req.PromptCacheKey,
+		Text:               req.Text,
+		PreviousResponseID: req.PreviousResponseID,
+	}
+	if req.ParallelToolCalls != nil {
+		if *req.ParallelToolCalls {
+			responsesReq.ParallelToolCalls = json.RawMessage("true")
+		} else {
+			responsesReq.ParallelToolCalls = json.RawMessage("false")
+		}
+	}
+	return responsesReq
 }

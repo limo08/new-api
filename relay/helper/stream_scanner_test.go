@@ -99,6 +99,26 @@ func TestStreamScannerHandler_EmptyBody(t *testing.T) {
 	assert.False(t, called.Load(), "handler should not be called for empty body")
 }
 
+func TestStreamScannerHandler_CopiesCodexResponseHeaders(t *testing.T) {
+	t.Parallel()
+
+	c, resp, info := setupStreamTest(t, strings.NewReader("data: [DONE]\n"))
+	resp.Header = http.Header{}
+	resp.Header.Set("X-Codex-Turn-State", "turn-state-123")
+	resp.Header.Set("X-Codex-Window-Id", "window-123")
+	resp.Header.Set("OpenAI-Model", "gpt-5")
+	resp.Header.Set("Set-Cookie", "should-not-copy")
+	resp.Header.Set("Content-Type", "application/json")
+
+	StreamScannerHandler(c, resp, info, func(data string, sr *StreamResult) {})
+
+	assert.Equal(t, "turn-state-123", c.Writer.Header().Get("X-Codex-Turn-State"))
+	assert.Equal(t, "window-123", c.Writer.Header().Get("X-Codex-Window-Id"))
+	assert.Equal(t, "gpt-5", c.Writer.Header().Get("OpenAI-Model"))
+	assert.Empty(t, c.Writer.Header().Get("Set-Cookie"))
+	assert.Equal(t, "text/event-stream", c.Writer.Header().Get("Content-Type"))
+}
+
 func TestStreamScannerHandler_1000Chunks(t *testing.T) {
 	t.Parallel()
 
